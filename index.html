@@ -25,9 +25,16 @@
       border: 0;
       border-radius: 10px;
       background: #ffcf77;
+      color: #171329;
       font: bold 18px monospace;
       margin: 5px;
+      cursor: pointer;
       touch-action: none;
+      user-select: none;
+    }
+
+    button:active {
+      opacity: 0.85;
     }
 
     p {
@@ -42,19 +49,27 @@
   <div id="stats">Score: 0 · ❤️❤️❤️</div>
   <canvas id="c" width="340" height="330"></canvas>
   <br>
-  <button id="l">◀</button>
-  <button id="s">PLAY</button>
-  <button id="r">▶</button>
+  <button id="l" type="button" aria-label="Move left">◀</button>
+  <button id="s" type="button">PLAY</button>
+  <button id="r" type="button" aria-label="Move right">▶</button>
   <p id="msg">Collect ☕ 🍕 💰 · Dodge 🧾 📧 ⏰</p>
-  <button id="share">Share score</button>
+  <button id="share" type="button">Share score</button>
 
   <script>
     const c = document.querySelector('canvas');
     const g = c.getContext('2d');
     const $ = id => document.getElementById(id);
 
+    const GOOD = ['☕', '🍕', '💰'];
+    const BAD = ['🧾', '📧', '⏰'];
+    const DEFAULT_MSG = 'Collect ☕ 🍕 💰 · Dodge 🧾 📧 ⏰';
+
     let x = 170, score = 0, hp = 3, items = [];
-    let run = false, last = 0, spawn = 0, dir = 0, raf;
+    let run = false, last = 0, spawn = 0, dir = 0, raf = 0;
+
+    function updateHud() {
+      $('stats').textContent = `Score: ${score} · ${hp > 0 ? '❤️'.repeat(hp) : '💔'}`;
+    }
 
     function draw() {
       g.fillStyle = '#29223e';
@@ -62,6 +77,7 @@
       g.fillStyle = '#413552';
       g.fillRect(0, 306, 340, 24);
 
+      // Player
       g.fillStyle = '#e8b97e';
       g.fillRect(x - 10, 270, 20, 18);
       g.fillStyle = '#a4c5ff';
@@ -71,8 +87,10 @@
       g.fillRect(x - 6, 277, 3, 3);
       g.fillRect(x + 4, 277, 3, 3);
 
+      // Falling items
       g.font = '26px sans-serif';
       g.textAlign = 'center';
+      g.textBaseline = 'middle';
       items.forEach(o => g.fillText(o.icon, o.x, o.y));
 
       if (!run) {
@@ -80,13 +98,183 @@
         g.fillRect(20, 110, 300, 80);
         g.fillStyle = '#ffdf9d';
         g.font = 'bold 18px monospace';
+        g.textBaseline = 'alphabetic';
         g.fillText(hp ? 'WELCOME TO LIFE' : 'ADULTING FAILED', 170, 145);
         g.font = '14px monospace';
         g.fillText(hp ? 'Press PLAY' : 'Score: ' + score, 170, 170);
       }
     }
 
-    // Paste the rest of your JavaScript here (game loop, controls, collision logic, and share button)
+    function spawnItem() {
+      const isGood = Math.random() < 0.55;
+      const pool = isGood ? GOOD : BAD;
+      const icon = pool[Math.floor(Math.random() * pool.length)];
+      const speed = 110 + Math.random() * 65 + Math.min(score * 3, 140);
+      items.push({
+        icon,
+        good: isGood,
+        x: 22 + Math.random() * 296,
+        y: -15,
+        speed
+      });
+    }
+
+    function step(now) {
+      if (!run) return;
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+
+      // Move player
+      x += dir * 240 * dt;
+      x = Math.max(18, Math.min(322, x));
+
+      // Spawn new items
+      spawn -= dt;
+      if (spawn <= 0) {
+        spawnItem();
+        spawn = Math.max(0.38, 0.9 - Math.min(score * 0.015, 0.45));
+      }
+
+      // Move items and check collisions
+      for (let i = items.length - 1; i >= 0; i--) {
+        const o = items[i];
+        o.y += o.speed * dt;
+
+        const hitPlayer =
+          Math.abs(o.x - x) < 24 &&
+          o.y > 258 &&
+          o.y < 306;
+
+        if (hitPlayer) {
+          items.splice(i, 1);
+          if (o.good) {
+            score += 1;
+            $('msg').textContent = `Nice! Grabbed ${o.icon} (+1)`;
+          } else {
+            hp -= 1;
+            $('msg').textContent = `Oof! Hit by ${o.icon} (-1 life)`;
+            if (hp <= 0) {
+              run = false;
+              $('s').textContent = 'AGAIN';
+              $('msg').textContent = `Game over! Final score: ${score}`;
+            }
+          }
+          updateHud();
+        } else if (o.y > 340) {
+          items.splice(i, 1);
+        }
+      }
+
+      draw();
+      if (run) raf = requestAnimationFrame(step);
+    }
+
+    function start() {
+      cancelAnimationFrame(raf);
+      x = 170;
+      score = 0;
+      hp = 3;
+      items = [];
+      dir = 0;
+      spawn = 0.35;
+      run = true;
+      last = performance.now();
+      $('s').textContent = 'RESTART';
+      $('msg').textContent = DEFAULT_MSG;
+      updateHud();
+      draw();
+      raf = requestAnimationFrame(step);
+    }
+
+    // Move buttons (mouse + touch)
+    function bindMoveButton(id, moveDir) {
+      const btn = $(id);
+      const startMove = e => {
+        e.preventDefault();
+        dir = moveDir;
+      };
+      const stopMove = () => {
+        if (dir === moveDir) dir = 0;
+      };
+      btn.addEventListener('pointerdown', startMove);
+      btn.addEventListener('pointerup', stopMove);
+      btn.addEventListener('pointercancel', stopMove);
+      btn.addEventListener('pointerleave', stopMove);
+    }
+
+    bindMoveButton('l', -1);
+    bindMoveButton('r', 1);
+
+    // Drag directly on canvas
+    let dragging = false;
+    function moveToPointer(e) {
+      const rect = c.getBoundingClientRect();
+      const px = ((e.clientX - rect.left) / rect.width) * c.width;
+      x = Math.max(18, Math.min(322, px));
+    }
+    c.addEventListener('pointerdown', e => {
+      if (!run) return;
+      dragging = true;
+      moveToPointer(e);
+    });
+    c.addEventListener('pointermove', e => {
+      if (dragging && run) moveToPointer(e);
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointercancel', () => { dragging = false; });
+
+    // Start / Restart button
+    $('s').addEventListener('click', start);
+
+    // Keyboard controls
+    const keys = { left: false, right: false };
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keys.left = true;
+        dir = -1;
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keys.right = true;
+        dir = 1;
+      } else if ((e.key === 'Enter' || e.key === ' ') && !run) {
+        e.preventDefault();
+        start();
+      }
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keys.left = false;
+        dir = keys.right ? 1 : 0;
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keys.right = false;
+        dir = keys.left ? -1 : 0;
+      }
+    });
+
+    // Share button (native share sheet with clipboard fallback)
+    $('share').addEventListener('click', async () => {
+      const text = `I scored ${score} in Adulting Simulator! Can you dodge responsibilities better than me? ${location.href}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Adulting Simulator', text });
+          $('msg').textContent = 'Shared!';
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+      if (navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(text);
+          $('msg').textContent = 'Score copied to clipboard!';
+          return;
+        } catch (_) {}
+      }
+      $('msg').textContent = `Score: ${score} (copy not supported here)`;
+    });
+
+    // Initial render so the canvas isn't blank on load
+    updateHud();
+    draw();
   </script>
 </body>
 </html>
