@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adulting Simulator | Pri Plays</title>
+  <style>
+    body {
+      background: #171329;
+      color: #ffdf9d;
+      text-align: center;
+      font: bold 18px monospace;
+      margin: 15px;
+    }
+
+    canvas {
+      width: min(95vw, 400px);
+      background: #29223e;
+      border-radius: 15px;
+      touch-action: none;
+    }
+
+    button {
+      padding: 15px 24px;
+      border: 0;
+      border-radius: 10px;
+      background: #ffcf77;
+      font: bold 18px monospace;
+      margin: 5px;
+      touch-action: none;
+    }
+
+    p {
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <p>PRI PLAYS PRESENTS</p>
+  <h1>ADULTING<br>SIMULATOR</h1>
+  <p>Dodge responsibilities. Collect happiness.</p>
+  <div id="stats">Score: 0 · ❤️❤️❤️</div>
+  <canvas id="c" width="340" height="330"></canvas>
+  <br>
+  <button id="l">◀</button>
+  <button id="s">PLAY</button>
+  <button id="r">▶</button>
+  <p id="msg">Collect ☕ 🍕 💰 · Dodge 🧾 📧 ⏰</p>
+  <button id="share">Share score</button>
+
+  <script>
+    const c = document.querySelector('canvas');
+    const g = c.getContext('2d');
+    const $ = id => document.getElementById(id);
+
+    let x = 170, score = 0, hp = 3, items = [];
+    let run = false, last = 0, spawn = 0, dir = 0, raf;
+
+    function draw() {
+      g.fillStyle = '#29223e';
+      g.fillRect(0, 0, 340, 330);
+      g.fillStyle = '#413552';
+      g.fillRect(0, 306, 340, 24);
+
+      g.fillStyle = '#e8b97e';
+      g.fillRect(x - 10, 270, 20, 18);
+      g.fillStyle = '#a4c5ff';
+      g.fillRect(x - 14, 288, 28, 18);
+      g.fillStyle = '#403044';
+      g.fillRect(x - 12, 265, 24, 8);
+      g.fillRect(x - 6, 277, 3, 3);
+      g.fillRect(x + 4, 277, 3, 3);
+
+      g.font = '26px sans-serif';
+      g.textAlign = 'center';
+      items.forEach(o => g.fillText(o.icon, o.x, o.y));
+
+      if (!run) {
+        g.fillStyle = '#171329';
+        g.fillRect(20, 110, 300, 80);
+        g.fillStyle = '#ffdf9d';
+        g.font = 'bold 18px monospace';
+        g.fillText(hp ? 'WELCOME TO LIFE' : 'ADULTING FAILED', 170, 145);
+        g.font = '14px monospace';
+        g.fillText(hp ? 'Press PLAY' : 'Score: ' + score, 170, 170);
+      }
+    }
+
+    // Paste the rest of your JavaScript here (game loop, controls, collision logic, and share button)
+  </script>
+</body>
+</html>
